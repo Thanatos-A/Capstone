@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Management</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('admin', 'admin-offices.html', 'Office Management', 'Offices');
+var params = new URLSearchParams(location.search);
+var c = document.getElementById('content');
+
+function drawList() {
+  var q = document.getElementById('search').value.toLowerCase();
+  var rows = [], officeIds = [];
+  for (var i = 0; i < data.offices.length; i++) {
+    var o = data.offices[i];
+    if ((o.name + o.code).toLowerCase().indexOf(q) === -1) { continue; }
+    var users = 0;
+    for (var j = 0; j < data.users.length; j++) { if (data.users[j].officeId === o.id) { users++; } }
+    officeIds.push(o.id);
+    rows.push(['<a href="admin-offices.html?id=' + o.id + '">' + safe(o.name) + '</a>', o.code, data.domains[o.domain], safe(o.email), papsOf(o.id).length, users,
+      '<button class="gold small" onclick="officeForm(' + o.id + ')">✎ Edit</button>']);
+  }
+  document.getElementById('list').innerHTML = table(['Office Name', 'Code', 'Domain', 'Contact', 'PAPs', 'Users', 'Action'], rows, 'No offices match your search.');
+  var tableRows = document.getElementById('list').querySelectorAll('tr');
+  for (var r = 1; r < tableRows.length; r++) {
+    var row = tableRows[r], officeId = officeIds[r - 1];
+    row.className += ' office-clickable';
+    row.tabIndex = 0;
+    row.setAttribute('role', 'link');
+    row.setAttribute('aria-label', 'View details for ' + byId(data.offices, officeId).name);
+    row.setAttribute('data-office-url', 'admin-offices.html?id=' + officeId);
+    row.onclick = function(event) {
+      var target = event.target;
+      while (target && target !== this) {
+        if (target.tagName === 'A' || target.tagName === 'BUTTON') { return; }
+        target = target.parentNode;
+      }
+      location.href = this.getAttribute('data-office-url');
+    };
+    row.onkeydown = function(event) {
+      if (event.key === 'Enter') { location.href = this.getAttribute('data-office-url'); }
+    };
+  }
+}
+function drawSummary() {
+  var rows = [];
+  for (var d = 0; d < data.domains.length; d++) {
+    var offices = 0, users = 0, paps = 0;
+    for (var i = 0; i < data.offices.length; i++) {
+      var o = data.offices[i];
+      if (o.domain !== d) { continue; }
+      offices++; paps += papsOf(o.id).length;
+      for (var j = 0; j < data.users.length; j++) { if (data.users[j].officeId === o.id && data.users[j].active) { users++; } }
+    }
+    rows.push([data.domains[d], offices, users, paps]);
+  }
+  document.getElementById('summary').innerHTML = panel('Domain Summary', table(['Domain', 'Offices', 'Active Users', 'PAPs'], rows));
+}
+// The pop-up window for adding (id = 0) or editing an office
+function officeForm(id) {
+  var o = id ? byId(data.offices, id) : { name: '', code: '', domain: 0, head: '', contact: '', email: '' };
+  var opts = '';
+  for (var d = 0; d < data.domains.length; d++) { opts += '<option value="' + d + '"' + (d === o.domain ? ' selected' : '') + '>' + data.domains[d] + '</option>'; }
+  openModal(id ? 'Edit Office' : 'Add New Office',
+    '<label>Office Name *</label><input id="f_name" value="' + safe(o.name) + '">' +
+    '<label>Office Code *</label><input id="f_code" value="' + safe(o.code) + '">' +
+    '<label>Domain *</label><select id="f_domain">' + opts + '</select>' +
+    '<label>Office Head</label><input id="f_head" value="' + safe(o.head) + '">' +
+    '<label>Contact Number *</label><input id="f_contact" value="' + safe(o.contact) + '">' +
+    '<label>Contact Email *</label><input id="f_email" value="' + safe(o.email) + '">' +
+    '<div class="row"><button type="button" class="light small" onclick="closeModal()">Cancel</button><button class="gold small" onclick="saveOffice(' + id + ')">' + (id ? 'Save Office' : 'Create Office') + '</button></div>');
+}
+function saveOffice(id) {
+  var name = document.getElementById('f_name').value.trim(), code = document.getElementById('f_code').value.trim();
+  var contact = document.getElementById('f_contact').value.trim(), email = document.getElementById('f_email').value.trim();
+  if (!name || !code || !contact || !email) { alert('Please fill in all fields marked with *.'); return; }
+  var o = id ? byId(data.offices, id) : { id: nextId(data.offices) };
+  o.name = name; o.code = code; o.domain = Number(document.getElementById('f_domain').value);
+  o.head = document.getElementById('f_head').value.trim(); o.contact = contact; o.email = email;
+  if (!id) { data.offices.push(o); }
+  addLog(name, id ? 'Updated Office' : 'Created Office');
+  location = 'admin-offices.html';
+}
+
+if (params.get('id')) {
+  c.innerHTML = '<button class="light small" onclick="location=\'admin-offices.html\'">← All offices</button>' + officeDetail(Number(params.get('id')));
+} else {
+  c.innerHTML = '<div class="tools"><input id="search" placeholder="Search offices..." oninput="drawList()"><button class="gold" onclick="officeForm(0)">＋ Add Office</button></div>' +
+    panel('Office Management', '<div id="list"></div>') + '<div id="summary"></div>';
+  drawList(); drawSummary();
+  if (params.get('add')) { officeForm(0); }
+}
+</script>
+</body>
+</html>

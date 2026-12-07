@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add New PAP</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+var user = startPage('encoder', 'encoder-addpap.html', 'Add New PAP', "My PAP's / Add New PAP");
+var names = ['PAP Basic Information', 'PAP Line Item Budget', 'PPMP Entry', 'Review & Submit'];
+var step = 1;
+function newItem() { return { type: 'MOOE', sub: '', desc: '', amount: 0, q: [1, 0, 0, 0] }; }
+var form = { title: '', fy: '2026', desc: '', just: '', target: '', sdg: [], items: [newItem()], ppmp: [] };
+function total() { return sumOf(form.items, 'amount'); }
+
+function showStep() {
+  var body = '', i;
+  if (step === 1) {
+    body = '<div class="grid"><div><label>Full Title *</label><input id="pap_title" value="' + safe(form.title) + '" oninput="form.title=this.value"></div>' +
+      '<div><label>Fiscal Year</label><select id="pap_fy" onchange="form.fy=this.value"><option' + (form.fy === '2026' ? ' selected' : '') + '>2026</option><option' + (form.fy === '2027' ? ' selected' : '') + '>2027</option></select></div></div>' +
+      '<label>Description</label><textarea id="pap_desc" rows="3" oninput="form.desc=this.value">' + safe(form.desc) + '</textarea>' +
+      '<label>Justification</label><textarea id="pap_just" rows="3" oninput="form.just=this.value">' + safe(form.just) + '</textarea>' +
+      '<label>Performance Target</label><input id="pap_target" value="' + safe(form.target) + '" oninput="form.target=this.value">' +
+      '<label>SDG Alignment</label><div class="sdg">';
+    for (i = 1; i <= 17; i++) { body += '<button type="button" class="' + (form.sdg.indexOf(i) >= 0 ? 'on' : '') + '" aria-pressed="' + (form.sdg.indexOf(i) >= 0) + '" onclick="toggleSDG(' + i + ', this)">SDG ' + i + '</button>'; }
+    body += '</div>';
+  }
+  if (step === 2) {
+    for (i = 0; i < form.items.length; i++) {
+      var it = form.items[i], cls = '', q = '';
+      var types = ['PS', 'MOOE', 'CO'];
+      for (var t = 0; t < 3; t++) { cls += '<option' + (types[t] === it.type ? ' selected' : '') + '>' + types[t] + '</option>'; }
+      for (var k = 0; k < 4; k++) { q += '<label style="display:inline;font-weight:normal"><input id="item_q_' + i + '_' + k + '" type="checkbox" style="width:auto"' + (it.q[k] ? ' checked' : '') + ' onchange="form.items[' + i + '].q[' + k + ']=this.checked?1:0"> Q' + (k + 1) + '</label> '; }
+      body += '<div class="line"><select id="item_type_' + i + '" onchange="form.items[' + i + '].type=this.value">' + cls + '</select>' +
+        '<input id="item_sub_' + i + '" placeholder="Sub category" value="' + safe(it.sub) + '" oninput="form.items[' + i + '].sub=this.value">' +
+        '<input id="item_desc_' + i + '" placeholder="Description" value="' + safe(it.desc) + '" oninput="form.items[' + i + '].desc=this.value">' +
+        '<input id="item_amount_' + i + '" type="number" min="0" placeholder="Planned ₱" value="' + (it.amount || '') + '" oninput="form.items[' + i + '].amount=Number(this.value);document.getElementById(\'total\').innerText=money(total())">' +
+        '<span>' + q + '</span><button class="light small" onclick="removeItem(' + i + ')">Remove</button></div>';
+    }
+    body += '<button class="gold small" onclick="addItem()">＋ Add Line Item</button><p><b>Total planned budget: <span id="total">' + money(total()) + '</span></b></p>';
+  }
+  if (step === 3) {
+    var rows = [];
+    for (i = 0; i < form.ppmp.length; i++) { var x = form.ppmp[i]; rows.push([safe(x.desc), x.type, x.qty, money(x.budget), safe(x.mode), '<button class="light small" onclick="form.ppmp.splice(' + i + ',1);showStep()">Remove</button>']); }
+    body = '<div class="grid"><div><label>Item Description *</label><input id="p_desc"></div>' +
+      '<div><label>Type</label><select id="p_type"><option>Goods</option><option>Services</option></select></div>' +
+      '<div><label>Quantity</label><input id="p_qty" type="number" min="1" value="1"></div>' +
+      '<div><label>Estimated Budget (₱) *</label><input id="p_budget" type="number" min="1"></div>' +
+      '<div><label>Mode of Procurement</label><select id="p_mode"><option>Small Value Procurement</option><option>Public Bidding</option><option>Shopping</option></select></div></div>' +
+      '<div class="row" style="margin:10px 0"><button class="gold small" onclick="addPPMP()">＋ Add Entry</button></div>' +
+      table(['Item', 'Type', 'Qty', 'Est. Budget', 'Mode', ''], rows, 'No PPMP entries yet. Add the items this PAP needs to buy.');
+  }
+  if (step === 4) {
+    var lines = [];
+    for (i = 0; i < form.items.length; i++) { if (form.items[i].amount > 0) { lines.push([chip(form.items[i].type), safe(form.items[i].sub), safe(form.items[i].desc), money(form.items[i].amount)]); } }
+    lines.push(['', '', '<b>Total</b>', money(total())]);
+    body = '<p><b>' + safe(form.title) + '</b> · FY ' + form.fy + ' · ' + safe(officeName(user.officeId)) + '</p><p>' + safe(form.desc) + '</p>' +
+      '<p><b>Justification:</b> ' + safe(form.just || '-') + '<br><b>Performance target:</b> ' + safe(form.target || '-') + '<br><b>SDG:</b> ' + (form.sdg.length ? form.sdg.join(', ') : '-') + '</p>' +
+      table(['Class', 'Sub Category', 'Description', 'Planned'], lines) + '<p><b>PPMP entries:</b> ' + form.ppmp.length + '</p>';
+  }
+  var stepsHtml = '';
+  for (i = 0; i < 4; i++) { stepsHtml += '<span class="' + (i + 1 === step ? 'on' : '') + '">' + (i + 1) + '. ' + names[i] + '</span>'; }
+  var buttons = (step === 4) ? '<button class="light small" onclick="submitPAP(true)">Save draft</button> <button class="gold small" onclick="submitPAP(false)">Submit ➤</button>' : '<button class="gold small" onclick="nextStep()">Next ›</button>';
+  document.getElementById('content').innerHTML = panel('Add New PAP - ' + names[step - 1],
+    '<div class="steps">' + stepsHtml + '</div>' + body + '<div class="row" style="justify-content:space-between;margin-top:16px"><button class="light small" ' + (step === 1 ? 'disabled' : '') + ' onclick="step--;showStep()">‹ Back</button><span>' + buttons + '</span></div>');
+}
+function toggleSDG(n, button) {
+  var k = form.sdg.indexOf(n), selected = k < 0;
+  if (selected) { form.sdg.push(n); } else { form.sdg.splice(k, 1); }
+  button.classList.toggle('on', selected);
+  button.setAttribute('aria-pressed', selected);
+}
+function syncLineItems() {
+  for (var i = 0; i < form.items.length; i++) {
+    var item = form.items[i];
+    item.type = document.getElementById('item_type_' + i).value;
+    item.sub = document.getElementById('item_sub_' + i).value;
+    item.desc = document.getElementById('item_desc_' + i).value;
+    item.amount = Number(document.getElementById('item_amount_' + i).value);
+    for (var q = 0; q < 4; q++) {
+      item.q[q] = document.getElementById('item_q_' + i + '_' + q).checked ? 1 : 0;
+    }
+  }
+}
+function addItem() { syncLineItems(); form.items.push(newItem()); showStep(); }
+function removeItem(i) { syncLineItems(); form.items.splice(i, 1); if (form.items.length === 0) { form.items.push(newItem()); } showStep(); }
+function addPPMP() {
+  var desc = document.getElementById('p_desc').value.trim(), budget = Number(document.getElementById('p_budget').value);
+  if (!desc || budget <= 0) { alert('Enter the item description and the estimated budget.'); return; }
+  form.ppmp.push({ desc: desc, type: document.getElementById('p_type').value, qty: Number(document.getElementById('p_qty').value), budget: budget, mode: document.getElementById('p_mode').value });
+  showStep();
+}
+function nextStep() {
+  if (step === 1) {
+    form.title = document.getElementById('pap_title').value;
+    form.fy = document.getElementById('pap_fy').value;
+    form.desc = document.getElementById('pap_desc').value;
+    form.just = document.getElementById('pap_just').value;
+    form.target = document.getElementById('pap_target').value;
+    if (!form.title.trim()) { alert('Please enter the PAP title.'); return; }
+  }
+  if (step === 2) {
+    syncLineItems();
+    if (total() <= 0) { alert('Add a line item with a planned amount.'); return; }
+  }
+  step++; showStep();
+}
+function submitPAP(draft) {
+  var items = [];
+  for (var i = 0; i < form.items.length; i++) { var it = form.items[i]; if (it.amount > 0) { items.push({ type: it.type, sub: it.sub, desc: it.desc, amount: it.amount, spent: 0 }); } }
+  var pap = { id: nextId(data.paps), title: form.title.trim(), officeId: user.officeId, createdBy: user.id, createdAt: Date.now(), type: items[0].type, budget: total(), spent: 0, status: 'Planned',
+    review: draft ? 'Draft' : 'Pending', remarks: '', items: items, docs: [], just: form.just, target: form.target, sdg: form.sdg };
+  data.paps.push(pap);
+  for (var k = 0; k < form.ppmp.length; k++) {
+    var x = form.ppmp[k];
+    data.ppmp.push({ id: nextId(data.ppmp), officeId: user.officeId, papId: pap.id, desc: x.desc, type: x.type, qty: x.qty, budget: x.budget, mode: x.mode, status: 'Pending' });
+  }
+  if (!draft) { notify(user.officeId, 'Submitted', pap.title + ' was submitted for review.'); }
+  addLog('PAP #' + pad(pap.id), draft ? 'Saved PAP draft' : 'Submitted PAPs #' + pad(pap.id));
+  location = 'encoder-mypaps.html';
+}
+showStep();
+</script>
+</body>
+</html>

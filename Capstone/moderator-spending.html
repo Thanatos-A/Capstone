@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spending History</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('moderator', 'moderator-spending.html', 'Spending History', 'Spending History');
+var params = new URLSearchParams(location.search);
+var c = document.getElementById('content');
+
+if (params.get('add')) {
+  var papId = Number(params.get('pap')) || data.paps[0].id;
+  var p = byId(data.paps, papId);
+  var papOpts = '', itemOpts = '', rows = [];
+  for (var i = 0; i < data.paps.length; i++) { papOpts += '<option value="' + data.paps[i].id + '"' + (data.paps[i].id === papId ? ' selected' : '') + '>#' + pad(data.paps[i].id) + ' ' + safe(data.paps[i].title) + '</option>'; }
+  for (var k = 0; k < p.items.length; k++) {
+    var it = p.items[k], balance = it.amount - (it.spent || 0);
+    itemOpts += '<option value="' + k + '">' + safe(it.desc) + ' (balance ' + money(balance) + ')</option>';
+    rows.push([chip(it.type), safe(it.desc), money(it.amount), money(it.spent || 0), money(balance)]);
+  }
+  var selectPap = '<select id="papSel" onchange="location=\'moderator-spending.html?add=1&pap=\' + this.value">' + papOpts + '</select>';
+  c.innerHTML = '<button class="light small" onclick="location=\'moderator-spending.html\'">← Back</button><div class="hero">' +
+    panel('New Spending Entry', '<label>Select PAP *</label>' + selectPap + '<label>Select Line Item *</label><select id="item">' + itemOpts + '</select>' +
+      '<label>OR / Transaction / Voucher No. *</label><input id="ref"><label>Amount Spent (₱) *</label><input id="amount" type="number" min="1">' +
+      '<div class="row" style="margin-top:12px"><button class="gold small" onclick="saveSpending(' + papId + ')">Record Spending Entry</button></div>') +
+    panel('Upload New Document', '<label>Select PAP</label><input value="' + safe(p.title) + '" disabled><label>Document Type</label><select id="docType"><option>Receipt</option><option>Compliance</option><option>Budget</option></select>' +
+      '<label>Transaction Reference</label><input id="docRef"><label>File *</label><div class="dropzone"><input id="docFile" type="file"></div>' +
+      '<div class="row" style="margin-top:12px"><button class="small" onclick="saveDoc(' + papId + ')">Submit ➤</button></div>') + '</div>' +
+    panel('Line Item Budget - ' + safe(p.title), table(['Class', 'Description', 'Planned', 'Spent', 'Balance'], rows));
+} else {
+  var offices = '<option>All Offices</option>';
+  for (var o = 0; o < data.offices.length; o++) { offices += '<option>' + safe(data.offices[o].name) + '</option>'; }
+  c.innerHTML = '<div class="tools"><select id="fOffice" onchange="draw()">' + offices + '</select><button class="gold" onclick="location=\'moderator-spending.html?add=1\'">＋ Add</button></div>' +
+    panel('Spending History - University Wide', '<div id="list"></div>');
+  draw();
+}
+function draw() {
+  var fo = document.getElementById('fOffice').value, rows = [];
+  for (var i = 0; i < data.spending.length; i++) {
+    var s = data.spending[i], pap = byId(data.paps, s.papId);
+    if (fo !== 'All Offices' && officeName(pap.officeId) !== fo) { continue; }
+    rows.push([safe(officeName(pap.officeId)), safe(pap.title), safe(pap.items[s.item].desc), s.date, money(s.amount), safe(s.ref)]);
+  }
+  document.getElementById('list').innerHTML = table(['Office', 'PAP Title', 'Line Item', 'Date', 'Amount', 'Reference'], rows, 'No spending recorded yet.');
+}
+function saveSpending(papId) {
+  var p = byId(data.paps, papId), k = Number(document.getElementById('item').value);
+  var ref = document.getElementById('ref').value.trim(), amount = Number(document.getElementById('amount').value);
+  if (!ref || amount <= 0) { alert('Enter the reference number and the amount.'); return; }
+  if (amount > p.items[k].amount - (p.items[k].spent || 0)) { alert('The amount is more than the line item balance.'); return; }
+  p.items[k].spent = (p.items[k].spent || 0) + amount;
+  p.spent += amount;
+  data.spending.unshift({ papId: papId, item: k, ref: ref, date: new Date().toLocaleDateString(), amount: amount });
+  addLog('PAP #' + pad(p.id), 'Recorded spending ' + money(amount));
+  location = 'moderator-spending.html';
+}
+function saveDoc(papId) {
+  var file = document.getElementById('docFile').files[0];
+  if (!file) { alert('Choose a file first.'); return; }
+  byId(data.paps, papId).docs.push({ name: file.name, type: document.getElementById('docType').value, by: currentUser().name, date: new Date().toLocaleDateString() });
+  addLog('PAP #' + pad(papId), 'Uploaded document');
+  location = 'moderator-spending.html';
+}
+</script>
+</body>
+</html>

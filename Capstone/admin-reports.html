@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('admin', 'admin-reports.html', 'Reports', 'Reports');
+var reports = ['Consolidated PAPs Report', 'Budget Utilization Report', 'PPMP Consolidation Report', 'Office Submission Compliance'];
+var colors = ['#6b1226', '#c9962b', '#3f9e4d', '#17808f'];
+var html = '<div class="hero">';
+for (var i = 0; i < reports.length; i++) {
+  html += '<div class="panel" style="border-top:4px solid ' + colors[i] + '"><div class="pb"><b style="color:#6b1226">' + reports[i] + '</b><div class="row" style="margin-top:12px">' +
+    '<button class="light small" onclick="window.print()">PDF</button><button class="light small" onclick="makeCSV(' + i + ')">CSV</button></div></div></div>';
+}
+document.getElementById('content').innerHTML = panel('Reports', html + '</div>');
+
+function makeCSV(n) {
+  var rows = [];
+  if (n === 0) {
+    rows.push(['ID', 'Office', 'PAP Title', 'Allotment', 'Budget', 'Spent', 'Status', 'Review']);
+    for (var i = 0; i < data.paps.length; i++) { var p = data.paps[i]; rows.push([pad(p.id), officeName(p.officeId), p.title, p.type, p.budget, p.spent, p.status, p.review]); }
+  }
+  if (n === 1) {
+    rows.push(['Office', 'Planned Budget', 'Spent', 'BUR %']);
+    for (var j = 0; j < data.offices.length; j++) { var l = papsOf(data.offices[j].id); rows.push([data.offices[j].name, sumOf(l, 'budget'), sumOf(l, 'spent'), bur(l)]); }
+  }
+  if (n === 2) {
+    rows.push(['Office', 'PAP', 'Item', 'Type', 'Qty', 'Budget', 'Mode', 'Status']);
+    for (var k = 0; k < data.ppmp.length; k++) { var x = data.ppmp[k]; rows.push([officeName(x.officeId), byId(data.paps, x.papId).title, x.desc, x.type, x.qty, x.budget, x.mode, x.status]); }
+  }
+  if (n === 3) {
+    rows.push(['Office', 'Domain', 'PAPs Submitted']);
+    for (var m = 0; m < data.offices.length; m++) { rows.push([data.offices[m].name, data.domains[data.offices[m].domain], papsOf(data.offices[m].id).length]); }
+  }
+  downloadCSV(reports[n].replace(/ /g, '_'), rows);
+  addLog(reports[n], 'Exported report (CSV)');
+}
+</script>
+</body>
+</html>

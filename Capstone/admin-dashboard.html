@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('admin', 'admin-dashboard.html', 'Admin Dashboard', 'Dashboard');
+var paps = data.paps;
+var rows = [], activityUsers = [];
+for (var i = 0; i < data.log.length && i < 4; i++) {
+  var l = data.log[i], u = userById(l.userId);
+  activityUsers.push(byId(data.users, l.userId));
+  rows.push([safe(u.name), chip(roleLabel(u.role)), u.officeId ? officeName(u.officeId) : '-', safe(l.text), ago(l.time)]);
+}
+document.getElementById('content').innerHTML =
+  '<div class="stats">' +
+    stat('', 'TOTAL PAPS', paps.length, 'Across ' + data.offices.length + ' Offices') +
+    stat('gold', 'PENDING REVIEW', countBy(paps, 'review', 'Pending'), 'Awaiting admin review') +
+    stat('green', 'CLEARED PAPS', countBy(paps, 'review', 'Cleared'), 'Active this FY') +
+    stat('teal', 'Overall Budget', bur(paps) + '%', 'As of now - FY 2026') + '</div>' +
+  '<div class="cols"><div>' +
+    panel('Recent User Activity', '<div id="recent-activity"></div>', '<button class="light small" onclick="location=\'admin-audit.html\'">View All</button>') +
+    panel('Office Submission Status', table(['Domain', 'Offices', 'Submitted PAPs', 'No Submission Yet'], domainRows(false))) +
+  '</div>' +
+  panel('Quick Access', '<div class="row" style="flex-direction:column;align-items:stretch">' +
+    '<button class="light" onclick="location=\'admin-users.html?add=1\'">Add New User</button>' +
+    '<button class="light" onclick="location=\'admin-offices.html?add=1\'">Add New Office</button>' +
+    '<button class="light" onclick="location=\'admin-audit.html\'">View Audit Trail</button></div>') +
+  '</div>';
+document.getElementById('recent-activity').innerHTML = table(['User', 'Role', 'Office', 'Action', 'Time'], rows);
+makeTableRowsClickable(
+  document.getElementById('recent-activity'),
+  activityUsers.map(function(u) { return u ? 'admin-users.html?id=' + u.id : null; }),
+  activityUsers.map(function(u) { return u ? 'View details for ' + u.name : ''; })
+);
+</script>
+</body>
+</html>

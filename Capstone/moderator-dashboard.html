@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moderator Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('moderator', 'moderator-dashboard.html', 'Moderator Dashboard', 'Dashboard');
+var paps = data.paps;
+var pending = [];
+for (var i = 0; i < paps.length; i++) { if (paps[i].review === 'Pending') { pending.push(paps[i]); } }
+
+// deadline banner
+var dl = new Date(data.deadline.date + 'T00:00');
+var days = Math.ceil((dl - Date.now()) / 86400000);
+var dateText = dl.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+var banner = '<div class="banner"><div class="row" style="justify-content:space-between"><div><b>Current Submission Deadline</b><br><b style="color:#6b1226">' +
+  data.deadline.quarter + ' Deadline - ' + dateText + '</b><br><small>' + (days >= 0 ? days + ' day(s) remaining' : Math.abs(days) + ' day(s) past due') + '</small></div>' +
+  '<button class="light small" onclick="deadlineForm()">Edit Deadline</button></div></div>';
+
+// budget bars
+var bars = '', classes = ['PS', 'MOOE', 'CO'];
+for (var c = 0; c < classes.length; c++) {
+  var l = [];
+  for (var j = 0; j < paps.length; j++) { if (paps[j].type === classes[c]) { l.push(paps[j]); } }
+  bars += '<small>' + classes[c] + ' - ' + bur(l) + '% · ' + money(sumOf(l, 'spent')) + ' of ' + money(sumOf(l, 'budget')) + '</small><div class="bar"><i style="width:' + bur(l) + '%"></i></div>';
+}
+// pending actions and alerts
+var actions = '';
+for (var k = 0; k < pending.length && k < 3; k++) {
+  actions += '<div class="note" style="cursor:pointer" onclick="location=\'moderator-paps.html?id=' + pending[k].id + '\'"><b>' + safe(officeName(pending[k].officeId)) + '</b><br>Awaiting review: ' + safe(pending[k].title) + '</div>';
+}
+var noSubmission = 0;
+for (var o = 0; o < data.offices.length; o++) { if (papsOf(data.offices[o].id).length === 0) { noSubmission++; } }
+var returned = countBy(paps, 'review', 'Returned');
+var alerts = (noSubmission ? '<div class="note Returned">' + noSubmission + ' office(s) have no submission yet</div>' : '') + (returned ? '<div class="note Returned">' + returned + ' returned PAP(s) awaiting revision</div>' : '');
+
+document.getElementById('content').innerHTML =
+  '<div class="stats">' + stat('', 'TOTAL PAPS', paps.length, 'Across ' + data.offices.length + ' Offices') + stat('gold', 'PENDING REVIEW', pending.length, 'Awaiting admin review') +
+  stat('green', 'CLEARED PAPS', countBy(paps, 'review', 'Cleared'), 'Active this FY') + stat('teal', 'Overall Budget', bur(paps) + '%', 'FY 2026') + '</div>' + banner +
+  '<div class="cols"><div>' + panel('Budget Utilization by Allotment Class', bars) +
+  panel('Office Submission Compliance', table(['Domain', 'Offices', 'Submitted', 'Rate'], domainRows(true))) + '</div><div>' +
+  panel('Pending Actions', actions || '<p class="empty">No pending reviews.</p>') + panel('System Alerts', alerts || '<p class="empty">No alerts.</p>') + '</div></div>';
+
+function deadlineForm() {
+  var affected = new Object(), n = 0;
+  for (var i = 0; i < pending.length; i++) { affected[pending[i].officeId] = 1; }
+  for (var key in affected) { n++; }
+  var opts = '';
+  for (var q = 1; q <= 4; q++) { var t = 'Q' + q + ' 2026'; opts += '<option' + (t === data.deadline.quarter ? ' selected' : '') + '>' + t + '</option>'; }
+  openModal('Edit Submission Deadline',
+    '<label>Fiscal Quarter</label><select id="f_q">' + opts + '</select><label>Deadline Date</label><input id="f_date" type="date" value="' + data.deadline.date + '">' +
+    '<div class="note Returned" style="margin-top:12px">Impact preview: this will affect ' + pending.length + ' pending PAPs across ' + n + ' offices. PAPs submitted after this date will not be accepted.</div>' +
+    '<div class="row"><button class="light small" onclick="closeModal()">Cancel</button><button class="gold small" onclick="saveDeadline()">Confirm New Deadline</button></div>');
+}
+function saveDeadline() {
+  var date = document.getElementById('f_date').value;
+  if (!date) { alert('Pick a date.'); return; }
+  data.deadline = { quarter: document.getElementById('f_q').value, date: date };
+  addLog('Deadline', 'Updated submission deadline');
+  location = 'moderator-dashboard.html';
+}
+</script>
+</body>
+</html>

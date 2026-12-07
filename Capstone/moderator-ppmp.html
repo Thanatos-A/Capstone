@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPMP</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('moderator', 'moderator-ppmp.html', 'PPMP', 'PPMP');
+var params = new URLSearchParams(location.search);
+function draw() {
+  var selectedId = Number(params.get('id'));
+  if (selectedId) {
+    var selected = byId(data.ppmp, selectedId);
+    if (!selected) {
+      document.getElementById('content').innerHTML = '<button class="light small" onclick="location=\'moderator-ppmp.html\'">← All PPMP entries</button><p class="empty">PPMP entry not found.</p>';
+      return;
+    }
+    var pap = byId(data.paps, selected.papId), actions = '';
+    if (selected.status === 'Pending') {
+      actions = '<div class="row"><button class="gold small" onclick="act(' + selected.id + ',\'Approved\')">Approve</button>' +
+        '<button class="light small" onclick="act(' + selected.id + ',\'Returned\')">Return</button>' +
+        '<button class="small" onclick="act(' + selected.id + ',\'Rejected\')">Reject</button></div>';
+    }
+    document.getElementById('content').innerHTML =
+      '<button class="light small" onclick="location=\'moderator-ppmp.html\'">← All PPMP entries</button>' +
+      panel('PPMP Details', table(['Field', 'Details'], [
+        ['Office', safe(officeName(selected.officeId))],
+        ['Plan Title', safe(pap.title)],
+        ['Item Description', safe(selected.desc)],
+        ['Type', safe(selected.type)],
+        ['Quantity', selected.qty],
+        ['Estimated Budget', money(selected.budget)],
+        ['Procurement Mode', safe(selected.mode)],
+        ['Status', chip(selected.status)]
+      ]) + (actions ? panel('Action', actions) : ''));
+    return;
+  }
+  var rows = [];
+  for (var i = 0; i < data.ppmp.length; i++) {
+    var x = data.ppmp[i];
+    rows.push([i + 1, safe(officeName(x.officeId)), safe(byId(data.paps, x.papId).title), safe(x.desc), x.type, x.qty, money(x.budget), safe(x.mode), chip(x.status)]);
+  }
+  var content = document.getElementById('content');
+  content.innerHTML =
+    '<div class="banner">PPMP entries must be approved before procurement begins. Check each entry against the approved APP.</div>' +
+    panel('PPMP Entries Pending Approval', '<div id="ppmp-list"></div>');
+  document.getElementById('ppmp-list').innerHTML = table(['#', 'Office', 'Plan Title', 'Item Description', 'Type', 'Qty', 'Est. Budget', 'Mode', 'Status'], rows, 'No PPMP entries.');
+  makeTableRowsClickable(
+    document.getElementById('ppmp-list'),
+    data.ppmp.map(function(entry) { return 'moderator-ppmp.html?id=' + entry.id; }),
+    data.ppmp.map(function(entry) { return 'View PPMP details for ' + entry.desc; })
+  );
+}
+function act(id, status) {
+  var x = byId(data.ppmp, id);
+  x.status = status;
+  notify(x.officeId, status === 'Approved' ? 'Cleared' : 'Returned', 'PPMP entry "' + x.desc + '" was ' + status.toLowerCase() + '.');
+  addLog('PPMP ' + x.desc, status + ' PPMP entry');
+  draw();
+}
+draw();
+</script>
+</body>
+</html>

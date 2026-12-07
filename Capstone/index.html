@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login - PAPs Monitoring</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="loginpage">
+  <div class="loginbox">
+    <section class="loginleft">
+      <img class="login-seal" src="MSU.png" alt="Mindanao State University seal">
+      <h1>PAP'S MONITORING &amp;<br>BUDGET UTILIZATION</h1>
+      <p>MINDANAO STATE UNIVERSITY</p>
+      <span class="login-divider"></span>
+    </section>
+    <section class="loginright">
+      <div class="login-head">
+        <img class="login-mark" src="MSU.png" alt="">
+        <div><b>PAP'S MONITORING SYSTEM</b><small>SIGN IN TO YOUR ACCOUNT</small></div>
+      </div>
+      <form class="login-form" onsubmit="login(); return false;">
+        <label for="username">USER NAME</label>
+        <input id="username" name="username" autocomplete="username" placeholder="Enter your username">
+        <label for="password">PASSWORD</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password">
+        <div class="error" id="error" role="status" aria-live="polite"></div>
+        <button class="login-submit" type="submit">SIGN IN <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="foot">
+        <b>Mindanao State University</b>
+        <small>Planning &amp; Development Office · Budget Unit</small>
+        <details class="demo"><summary>Demo sign-in accounts</summary><small>admin / admin123 · j.alma / mod123 · j.santos / enc123</small></details>
+      </div>
+    </section>
+  </div>
+<script src="app.js"></script>
+<script>
+  function login() {
+    var name = document.getElementById('username').value.trim();
+    var pass = document.getElementById('password').value;
+    for (var i = 0; i < data.users.length; i++) {
+      var u = data.users[i];
+      if (u.username === name && u.password === pass) {
+        if (!u.active) { document.getElementById('error').innerText = 'This account is inactive.'; return; }
+        localStorage.setItem('papsUser', JSON.stringify(u));
+        addLog('Account', 'Log in');
+        window.location = u.role + '-dashboard.html';
+        return;
+      }
+    }
+    document.getElementById('error').innerText = 'Wrong username or password.';
+  }
+</script>
+</body>
+</html>

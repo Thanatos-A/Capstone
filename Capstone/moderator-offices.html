@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Management</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('moderator', 'moderator-offices.html', 'Office Management', 'Offices');
+var id = Number(new URLSearchParams(location.search).get('id')) || data.offices[0].id;
+var opts = '';
+for (var i = 0; i < data.offices.length; i++) { opts += '<option value="' + data.offices[i].id + '"' + (data.offices[i].id === id ? ' selected' : '') + '>' + safe(data.offices[i].name) + '</option>'; }
+document.getElementById('content').innerHTML =
+  '<div class="tools"><select onchange="location=\'moderator-offices.html?id=\' + this.value">' + opts + '</select></div>' + officeDetail(id);
+</script>
+</body>
+</html>

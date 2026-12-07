@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Users Management</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('admin', 'admin-users.html', 'Users Management', 'Users');
+var params = new URLSearchParams(location.search);
+var content = document.getElementById('content');
+if (params.get('id')) {
+  content.innerHTML = userDetail(Number(params.get('id')));
+} else {
+  content.innerHTML =
+    '<div class="tools"><input id="search" placeholder="Search users..." oninput="drawList()"><button class="gold" onclick="userForm(0)">＋ Add User</button></div>' +
+    panel('Users Management', '<div id="list"></div>');
+  drawList();
+  if (params.get('add')) { userForm(0); }
+}
+
+function drawList() {
+  var q = document.getElementById('search').value.toLowerCase();
+  var rows = [], shown = [];
+  for (var i = 0; i < data.users.length; i++) {
+    var u = data.users[i];
+    if ((u.name + u.username).toLowerCase().indexOf(q) === -1) { continue; }
+    shown.push(u);
+    rows.push([safe(u.name), u.officeId ? safe(officeName(u.officeId)) : '-', chip(roleLabel(u.role)), chip(u.active ? 'Active' : 'Inactive'),
+      u.officeId ? papsOf(u.officeId).length : '-']);
+  }
+  document.getElementById('list').innerHTML = table(['Name', 'Office', 'Role', 'Status', 'PAPs'], rows, 'No users match your search.');
+  makeTableRowsClickable(
+    document.getElementById('list'),
+    shown.map(function(u) { return 'admin-users.html?id=' + u.id; }),
+    shown.map(function(u) { return 'View details for ' + u.name; })
+  );
+}
+function userDetail(id) {
+  var u = byId(data.users, id);
+  if (!u) {
+    return '<button class="light small" onclick="location=\'admin-users.html\'">← All users</button><p class="empty">User not found.</p>';
+  }
+
+  var entries = [], entryTimes = {};
+  for (var i = 0; i < data.paps.length; i++) {
+    var pap = data.paps[i];
+    if (pap.createdBy === u.id) {
+      entries.push(pap);
+      entryTimes[pap.id] = pap.createdAt || 0;
+    }
+  }
+  for (var j = 0; j < data.log.length; j++) {
+    var creation = data.log[j];
+    if (creation.userId !== u.id || (creation.text.indexOf('Submitted PAP') !== 0 && creation.text.indexOf('Saved PAP draft') !== 0)) { continue; }
+    var match = creation.ref.match(/^PAP #(\d+)$/);
+    if (!match) { continue; }
+    var loggedPap = byId(data.paps, Number(match[1]));
+    if (loggedPap && entryTimes[loggedPap.id] === undefined) {
+      entries.push(loggedPap);
+      entryTimes[loggedPap.id] = creation.time;
+    }
+  }
+  entries.sort(function(a, b) { return entryTimes[b.id] - entryTimes[a.id]; });
+
+  var papRows = [];
+  for (var k = 0; k < entries.length; k++) {
+    var p = entries[k];
+    papRows.push(['PAP #' + pad(p.id), safe(p.title), chip(p.review), money(p.budget), entryTimes[p.id] ? new Date(entryTimes[p.id]).toLocaleString() : '-']);
+  }
+
+  var activityRows = [];
+  for (var n = 0; n < data.log.length; n++) {
+    var log = data.log[n];
+    if (log.userId === u.id) {
+      activityRows.push([new Date(log.time).toLocaleString(), safe(log.ref), safe(log.text)]);
+    }
+  }
+
+  return '<button class="light small" onclick="location=\'admin-users.html\'">← All users</button>' +
+    '<div class="hero">' +
+      panel('User Details', table(['Field', 'Information'], [
+        ['Name', safe(u.name)],
+        ['Username', safe(u.username)],
+        ['Office', u.officeId ? safe(officeName(u.officeId)) : '-'],
+        ['Role', chip(roleLabel(u.role))],
+        ['Status', chip(u.active ? 'Active' : 'Inactive')]
+      ])) +
+      panel('Activity Summary', '<b>' + entries.length + '</b> PAP entries · <b>' + activityRows.length + '</b> recorded actions')
+    + '</div>' +
+    panel('PAP Entries Created', '<p class="muted">Entries are linked using their creator record or a matching submission audit entry. Older PAPs without either record are not attributed to a user.</p>' +
+      table(['PAP', 'Title', 'Review', 'Budget', 'Created'], papRows, 'No PAP entries are attributed to this user yet.')) +
+    panel('Activity History', table(['When', 'Reference', 'Action'], activityRows, 'No recorded actions for this user.')) +
+    '<div class="user-detail-actions"><button class="gold" onclick="userForm(' + u.id + ')">✎ Edit User</button></div>';
+}
+function userForm(id) {
+  var u = id ? byId(data.users, id) : { name: '', username: '', officeId: 0, role: 'encoder', active: true };
+  var offices = '<option value="0">- None -</option>';
+  for (var i = 0; i < data.offices.length; i++) { offices += '<option value="' + data.offices[i].id + '"' + (data.offices[i].id === u.officeId ? ' selected' : '') + '>' + safe(data.offices[i].name) + '</option>'; }
+  var roles = '', names = ['admin', 'moderator', 'encoder'];
+  for (var r = 0; r < names.length; r++) { roles += '<option value="' + names[r] + '"' + (names[r] === u.role ? ' selected' : '') + '>' + roleLabel(names[r]) + '</option>'; }
+  openModal(id ? 'Edit User' : 'Add New User',
+    '<label>Full Name *</label><input id="f_name" value="' + safe(u.name) + '">' +
+    '<label>Email / Username *</label><input id="f_user" value="' + safe(u.username) + '">' +
+    '<label>Assign Office *</label><select id="f_office">' + offices + '</select>' +
+    '<label>Role *</label><select id="f_role">' + roles + '</select>' +
+    '<label>Status</label><select id="f_active"><option value="1">Active</option><option value="0"' + (u.active ? '' : ' selected') + '>Inactive</option></select>' +
+    '<div class="row"><button class="light small" onclick="closeModal()">Cancel</button><button class="gold small" onclick="saveUser(' + id + ')">' + (id ? 'Save User' : 'Create User') + '</button></div>');
+}
+function saveUser(id) {
+  var name = document.getElementById('f_name').value.trim(), username = document.getElementById('f_user').value.trim();
+  if (!name || !username) { alert('Please fill in the name and username.'); return; }
+  for (var i = 0; i < data.users.length; i++) { if (data.users[i].username === username && data.users[i].id !== id) { alert('That username is already used.'); return; } }
+  var u = id ? byId(data.users, id) : { id: nextId(data.users), password: 'msu12345' };
+  u.name = name; u.username = username; u.officeId = Number(document.getElementById('f_office').value);
+  u.role = document.getElementById('f_role').value; u.active = document.getElementById('f_active').value === '1';
+  if (!id) { data.users.push(u); alert('User created. Default password: msu12345'); }
+  addLog(name, id ? 'Updated User' : 'Created User');
+  if (params.get('id')) { location = 'admin-users.html?id=' + id; }
+  else { drawList(); closeModal(); }
+}
+</script>
+</body>
+</html>

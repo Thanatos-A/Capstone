@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All PAPs</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+startPage('moderator', 'moderator-paps.html', 'All PAPs - University Wide', "All PAP's");
+var params = new URLSearchParams(location.search);
+var c = document.getElementById('content');
+
+if (params.get('id')) {
+  c.innerHTML = papDetail(Number(params.get('id')), 'moderator');
+} else {
+  var offices = '<option>All Offices</option>';
+  for (var i = 0; i < data.offices.length; i++) { offices += '<option>' + safe(data.offices[i].name) + '</option>'; }
+  c.innerHTML = '<div class="tools"><input id="search" placeholder="Search PAPs..." oninput="draw()"><select id="fReview" onchange="draw()"><option>All</option><option>Pending</option><option>Cleared</option><option>Returned</option><option>Rejected</option></select><select id="fOffice" onchange="draw()">' + offices + '</select></div>' +
+    panel('All PAPs - University Wide (FY 2026)', '<div id="list"></div>', '<span id="count"></span>');
+  draw();
+}
+function draw() {
+  var q = document.getElementById('search').value.toLowerCase(), fr = document.getElementById('fReview').value, fo = document.getElementById('fOffice').value;
+  var list = [];
+  for (var i = 0; i < data.paps.length; i++) {
+    var p = data.paps[i];
+    if (fr !== 'All' && p.review !== fr) { continue; }
+    if (fo !== 'All Offices' && officeName(p.officeId) !== fo) { continue; }
+    if ((p.title + officeName(p.officeId)).toLowerCase().indexOf(q) === -1) { continue; }
+    list.push(p);
+  }
+  document.getElementById('list').innerHTML = papTable(list);
+  makeTableRowsClickable(
+    document.getElementById('list'),
+    list.map(function(p) { return 'moderator-paps.html?id=' + p.id; }),
+    list.map(function(p) { return 'View details for ' + p.title; })
+  );
+  document.getElementById('count').innerText = list.length + ' PAPs';
+}
+</script>
+</body>
+</html>

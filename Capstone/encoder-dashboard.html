@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar" class="sidebar"></div>
+  <div class="main">
+    <div id="topbar" class="top"></div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+var user = startPage('encoder', 'encoder-dashboard.html', 'Dashboard', 'Dashboard');
+var mine = papsOf(user.officeId);
+var rows = [], recentPaps = [];
+for (var i = mine.length - 1; i >= 0 && i >= mine.length - 5; i--) {
+  var p = mine[i];
+  recentPaps.push(p);
+  rows.push([safe(p.title), chip(p.status), chip(p.review), money(p.budget)]);
+}
+var notes = '';
+for (var n = 0; n < data.notifs.length && n < 12; n++) {
+  var x = data.notifs[n];
+  if (x.officeId !== user.officeId) { continue; }
+  notes += '<div class="note ' + x.type + '"><b>PAP ' + x.type + '</b><br>' + safe(x.text) + '<br><small>' + ago(x.time) + '</small></div>';
+}
+document.getElementById('content').innerHTML =
+  '<div class="stats">' + stat('', 'MY TOTAL PAPS', mine.length, 'FY 2026') + stat('gold', 'PENDING REVIEW', countBy(mine, 'review', 'Pending'), 'Awaiting admin review') +
+  stat('green', 'CLEARED PAPS', countBy(mine, 'review', 'Cleared'), 'Active this FY') + stat('teal', 'BUDGET UTILIZED', bur(mine) + '%', money(sumOf(mine, 'spent')) + ' / ' + money(sumOf(mine, 'budget'))) + '</div>' +
+  '<div class="cols">' + panel('My Recent PAPs', '<div id="recent-paps"></div>') +
+  panel('Recent Notification', notes || '<p class="empty">No notifications yet.</p>') + '</div>';
+document.getElementById('recent-paps').innerHTML = table(['PAP Title', 'Status', 'Review', 'Budget'], rows, 'No PAPs yet. Add your first PAP.');
+makeTableRowsClickable(
+  document.getElementById('recent-paps'),
+  recentPaps.map(function(p) { return 'encoder-mypaps.html?id=' + p.id; }),
+  recentPaps.map(function(p) { return 'View details for ' + p.title; })
+);
+</script>
+</body>
+</html>
